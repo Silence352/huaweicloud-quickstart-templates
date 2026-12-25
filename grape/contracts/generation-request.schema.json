@@ -1,0 +1,1 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","required":["requestId","targetPath","source"],"properties":{"requestId":{"type":"string"},"targetPath":{"type":"string"},"source":{"type":"string","enum":["grape","human"]},"constraints":{"type":"array","items":{"type":"string"}}},"additionalProperties":false}

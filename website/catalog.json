@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "generated_by": "tools/generate_catalog.py",
+  "solutions": [
+    {
+      "id": "demo-web",
+      "name": "Huawei Cloud Demo Web",
+      "version": "1.0.0",
+      "description": "A minimal ECS and VPC example for validating the repository contract.",
+      "category": "ai",
+      "status": "draft",
+      "deployment_engine": "rfs",
+      "default_site": "international",
+      "variants": [
+        {
+          "id": "minimal",
+          "name": "Minimal single ECS",
+          "template_url": "https://obs.example.invalid/huaweicloud-quickstarts/solutions/demo-web/1.0.0/deploy/minimal.zip",
+          "rfs_url_status": "candidate"
+        }
+      ],
+      "source_path": "solutions/ai/demo-web",
+      "website_slug": "demo-web",
+      "grape": {
+        "enabled": true,
+        "contractVersion": "v1alpha1"
+      }
+    }
+  ]
+}
