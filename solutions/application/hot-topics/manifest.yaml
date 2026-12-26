@@ -1,0 +1,43 @@
+apiVersion: quickstart.huaweicloud.com/v1alpha1
+kind: Solution
+metadata:
+  id: hot-topics
+  name: Hot Topics Dashboard
+  version: 1.0.0
+  description: Automatically fetches Hacker News top stories and serves a lightweight dashboard on Huawei Cloud ECS.
+  maintainers:
+    - quickstart-maintainers
+  tags:
+    - trends
+    - dashboard
+    - ecs
+    - terraform
+spec:
+  category: application
+  engine: rfs
+  lifecycle: preview
+  websiteSlug: hot-topics
+  defaultSite: international
+  variants:
+    - id: minimal
+      name: Minimal ECS dashboard
+      entrypoint: deploy/minimal/main.tf
+      userdata:
+        - userdata/bootstrap.sh
+      assets:
+        - deploy/minimal/main.tf
+        - deploy/minimal/variables.tf
+        - deploy/minimal/outputs.tf
+        - userdata/bootstrap.sh
+        - userdata/app.py
+        - README.md
+        - CHANGELOG.md
+        - docs/architecture.md
+        - docs/parameters.md
+        - docs/testing.md
+      rfsUrl:
+        status: candidate
+        protocol: rfs-console-candidate
+  grape:
+    enabled: true
+    contractVersion: v1alpha1

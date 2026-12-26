@@ -25,6 +25,30 @@
         "enabled": true,
         "contractVersion": "v1alpha1"
       }
+    },
+    {
+      "id": "hot-topics",
+      "name": "Hot Topics Dashboard",
+      "version": "1.0.0",
+      "description": "Automatically fetches Hacker News top stories and serves a lightweight dashboard on Huawei Cloud ECS.",
+      "category": "application",
+      "status": "preview",
+      "deployment_engine": "rfs",
+      "default_site": "international",
+      "variants": [
+        {
+          "id": "minimal",
+          "name": "Minimal ECS dashboard",
+          "template_url": "https://obs.example.invalid/huaweicloud-quickstarts/solutions/hot-topics/1.0.0/deploy/minimal.zip",
+          "rfs_url_status": "candidate"
+        }
+      ],
+      "source_path": "solutions/application/hot-topics",
+      "website_slug": "hot-topics",
+      "grape": {
+        "enabled": true,
+        "contractVersion": "v1alpha1"
+      }
     }
   ]
 }
