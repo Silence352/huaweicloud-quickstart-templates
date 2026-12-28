@@ -13,7 +13,10 @@
 
 ## 快速开始
 
+使用 Python 3.11 或更高版本。
+
 ```bash
+python -m pip install -r requirements.txt
 python tools/validate.py
 python tools/generate_catalog.py --output website/catalog.json
 python tools/package.py --solution solutions/ai/demo-web --output dist

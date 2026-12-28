@@ -17,6 +17,8 @@ solutions/<category>/<id>/
 └── docs/{architecture,parameters,testing}.md
 ```
 
+Manifest 的 `spec.defaultSite` 接受 `international` 和 `china`。省略时，Catalog 使用 `international`。验证站点字段只确认 Manifest 格式。
+
 ## 3. RFS URL 候选规则
 
 中国站：`https://console.huaweicloud.com/rf/`；国际站：`https://console-intl.huaweicloud.com/rf/`。国际站默认 `ap-southeast-3` / `zh-cn`。站点切换不能自动填充模板和堆栈字段；参数和 hash 内参数均标准 URL 编码；参数不完整也保留空参数名并返回缺失字段；未知主机或无效格式不视为可解析。构建不保存页面字段、不调用部署接口。
