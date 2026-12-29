@@ -1,0 +1,36 @@
+apiVersion: quickstart.huaweicloud.com/v1alpha1
+kind: Solution
+metadata:
+  id: halo
+  name: Halo 社区版
+  version: 0.1.0
+  description: 在华为云国际站新加坡部署 Halo 与 PostgreSQL 单机环境。
+  tags:
+    - ecs
+    - halo
+    - postgresql
+spec:
+  category: application
+  engine: rfs
+  lifecycle: draft
+  websiteSlug: halo
+  defaultSite: international
+  variants:
+    - id: minimal
+      name: 单台 ECS
+      entrypoint: deploy/minimal/main.tf
+      userdata:
+        - userdata/bootstrap.sh
+      assets:
+        - deploy/minimal/main.tf
+        - deploy/minimal/variables.tf
+        - deploy/minimal/outputs.tf
+        - deploy/minimal-test/main.tf
+        - deploy/minimal-test/variables.tf
+        - deploy/minimal-test/outputs.tf
+        - README.md
+        - tests/smoke-compose.sh
+        - tests/smoke-post.cjs
+      rfsUrl:
+        status: candidate
+        protocol: rfs-console-candidate
