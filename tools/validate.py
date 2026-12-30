@@ -1,48 +1,131 @@
 #!/usr/bin/env python3
+"""Validate the site layout and return the exact files eligible for public upload."""
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import sys
 from pathlib import Path
-import json,re,sys
-ROOT=Path(__file__).resolve().parents[1]
-ID_RE=re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$'); SEMVER_RE=re.compile(r'^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$')
-def parse_yaml_minimal(path):
-    # Simple fallback for this repository; PyYAML is optional.
-    out={}; stack=[(0,out)]
-    for raw in path.read_text(encoding='utf-8').splitlines():
-        line=raw.split('#',1)[0].rstrip()
-        if not line.strip() or ':' not in line: continue
-        indent=len(line)-len(line.lstrip()); text=line.strip(); key,val=text.split(':',1); key=key.strip(); val=val.strip()
-        while stack and indent<stack[-1][0]: stack.pop()
-        target=stack[-1][1]
-        if val: target[key]=val.strip('"\'')
-        else: target[key]={}; stack.append((indent+2,target[key]))
-    return out
+
+import jsonschema
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMA = json.loads((ROOT / "schemas/solution.schema.json").read_text())
+SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+VERSION = re.compile(r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)")
+DENIED = re.compile(
+    rb"-----BEGIN [^\n]*PRIVATE KEY-----|(?:github_pat_|gh[pousr]_|sk-)[a-z0-9_-]{18,}|"
+    rb"(?:[?&](?:signature|x-amz-signature|accesskeyid)=)|"
+    rb"\b(?:access[_-]?key|secret[_-]?key|api[_-]?key|password|token|ak|sk)\s*[:=]\s*[\"'][^$\s\"']{6,}",
+    re.I,
+)
+
+
 def load(path):
-    try:
-        import yaml; return yaml.safe_load(path.read_text(encoding='utf-8'))
-    except Exception: return parse_yaml_minimal(path)
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def check(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def regular(root, relative):
+    check(isinstance(relative, str) and re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_./-]*", relative),
+          f"invalid relative path {relative!r}")
+    path = root / relative
+    check(all(p and not p.startswith(".") for p in relative.split("/")), "non-canonical asset path")
+    check(path.resolve() == path and path.is_file() and not path.is_symlink(),
+          f"missing or linked file {relative}")
+    return path
+
+
+def inventory(folder, *, fmt=False, site=None):
+    """Read the trusted schema and check only files under the supplied checkout."""
+    check(folder.resolve() == folder, "non-canonical solution path")
+    manifest = load(regular(folder, "manifest.yaml"))
+    errors = list(jsonschema.Draft202012Validator(SCHEMA).iter_errors(manifest))
+    if errors:
+        raise ValueError("schema mismatch at " + errors[0].json_path)
+    meta, spec = manifest["metadata"], manifest["spec"]
+    check(meta["id"] == folder.name and SLUG.fullmatch(folder.name), "directory does not match metadata.id")
+    check(spec["category"] == folder.parent.name, "category mismatch")
+    check(VERSION.fullmatch(meta["version"]), "use a stable semantic version")
+    for doc in ("README.md", "CHANGELOG.md", "architecture.md"):
+        check(regular(folder, doc).stat().st_size, f"empty document {doc}")
+    assets, sites = {}, set()
+    for v in spec["variants"]:
+        code = v["id"]
+        check(code in {"intl", "china"} and code not in sites, "invalid or duplicate site")
+        sites.add(code)
+        entry = v["entrypoint"]
+        postfix = "_intl" if code == "intl" else ""
+        check(re.fullmatch(f"{code}/[a-z0-9-]+{postfix}[.]tf", entry) and "-test." not in entry,
+              f"invalid formal template {entry}")
+        check(not any(p.is_symlink() for p in (folder / code).rglob("*")), "linked site assets")
+        templates = [p for p in (folder / code).rglob("*.tf")]
+        check(templates == [folder / entry], f"expected one template in {code}")
+        check(not list((folder / code).rglob("*.tf.json")), "use HCL only")
+        check(entry in v["assets"] and len(set(v["assets"])) == len(v["assets"]), "bad asset list")
+        check(set(v["userdata"]).issubset(v["assets"]), "unlisted userdata")
+        check(all(f.startswith(code + "/userdata/") for f in v["userdata"]), "bad userdata path")
+        for name in v["assets"]:
+            file = regular(folder, name)
+            check(name == entry or name.startswith(code + "/userdata/"), "out-of-scope asset")
+            check(file.suffix.lower() in {".tf", ".sh", ".py", ".yml", ".yaml", ".txt", ".json", ".conf"},
+                  "unapproved public file type")
+            check(0 < file.stat().st_size <= 2_000_000, "unexpected asset size")
+            content = file.read_bytes()
+            check(not DENIED.search(content) and b"\0" not in content, f"unsafe public file {name}")
+            if site and site != code:
+                continue
+            if file.suffix == ".sh":
+                subprocess.run(["bash", "-n", str(file)], check=True, timeout=20)
+            if fmt and file.suffix == ".tf":
+                subprocess.run(["terraform", "fmt", "-check", str(file)], check=True, timeout=30)
+            assets[name] = hashlib.sha256(content).hexdigest()
+    default_site = {"international": "intl", "china": "china"}[spec.get("defaultSite", "international")]
+    check(default_site in sites and (not site or site in sites), "unavailable site")
+    check(sites == {s for s in ("intl", "china") if (folder / s).exists()}, "unlisted site")
+    return {"project": meta["id"], "category": spec["category"], "version": meta["version"],
+            "files": dict(sorted(assets.items()))}
+
+
 def validate_manifest(path):
-    m=load(path); errors=[]
-    for k in ['apiVersion','kind','metadata','spec']:
-        if k not in m: errors.append(f'{path}: missing {k}')
-    if m.get('apiVersion')!='quickstart.huaweicloud.com/v1alpha1': errors.append(f'{path}: unsupported apiVersion')
-    if m.get('kind')!='Solution': errors.append(f'{path}: kind must be Solution')
-    meta=m.get('metadata',{}); spec=m.get('spec',{})
-    if not ID_RE.match(str(meta.get('id',''))): errors.append(f'{path}: invalid metadata.id')
-    if not SEMVER_RE.match(str(meta.get('version',''))): errors.append(f'{path}: invalid metadata.version')
-    if spec.get('engine')!='rfs': errors.append(f'{path}: spec.engine must be rfs')
-    if spec.get('defaultSite','international')!='international': errors.append(f'{path}: defaultSite must be international')
-    if not isinstance(spec.get('variants'),list) or not spec['variants']: errors.append(f'{path}: variants must be non-empty')
-    return errors
-def main():
-    errors=[]; manifests=sorted((ROOT/'solutions').glob('**/manifest.yaml'))
-    if not manifests: errors.append('No solution manifests found')
-    for p in manifests:
-        errors += validate_manifest(p)
-        for name in ['README.md','CHANGELOG.md']:
-            if not (p.parent/name).exists(): errors.append(f'{p.parent}: missing {name}')
     try:
-        c=json.loads((ROOT/'website/catalog.json').read_text(encoding='utf-8'))
-        if c.get('schema_version')!='1.0': errors.append('catalog schema_version must be 1.0')
-    except Exception as e: errors.append(f'catalog invalid: {e}')
-    if errors: print('\n'.join(errors)); return 1
-    print(f'Validation passed for {len(manifests)} solution(s).'); return 0
-if __name__=='__main__': sys.exit(main())
+        inventory(path.parent)
+    except (ValueError, OSError, yaml.YAMLError, subprocess.SubprocessError) as exc:
+        return [f"{path}: {exc}"]
+    return []
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--solution")
+    parser.add_argument("--site", choices=["china", "intl"])
+    parser.add_argument("--fmt", action="store_true")
+    args = parser.parse_args()
+    root = args.root.resolve()
+    try:
+        if args.solution:
+            parts = args.solution.split("/")
+            check(len(parts) == 3 and parts[0] == "solutions" and all(SLUG.fullmatch(p) for p in parts),
+                  "invalid solution path")
+            folders = [root / args.solution]
+        else:
+            folders = sorted(p for p in (root / "solutions").glob("*/*") if p.is_dir())
+            check(folders, "no solution manifests")
+        results = [inventory(p, fmt=args.fmt, site=args.site) for p in folders]
+        check(len({m["project"] for m in results}) == len(results), "duplicate solution ID")
+        print(json.dumps(results, indent=2))
+    except (ValueError, OSError, yaml.YAMLError, subprocess.SubprocessError) as exc:
+        print(f"Validation failed: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

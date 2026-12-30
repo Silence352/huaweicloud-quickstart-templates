@@ -1,6 +1,6 @@
 # Huawei Cloud Quickstart Templates
 
-华为云 Quickstart Templates Monorepo 工程骨架：GitHub 管理方案源码，RFS 作为部署引擎，OBS 作为版本化资产分发层，静态官网作为发现入口，并为 Grape 预留接口。
+华为云 Quickstart Templates Monorepo 工程骨架：GitHub 管理方案源码，RFS 作为部署引擎，OBS 作为版本化资产分发层，n8n 编排研发验证和发布。
 
 > 默认华为云国际站。仓库只提供源码、校验、打包和发布工具，不自动创建付费云资源，也不假设未经验证的 RFS 控制台跳转协议已经可用。
 
@@ -8,15 +8,15 @@
 
 - `solutions/`：独立方案，每个方案包含 `manifest.yaml`、RFS HCL、UserData 和文档。
 - `modules/`：公共模块；`schemas/`：Manifest JSON Schema；`tools/`：工具链。
-- `website/`：静态官网原型；`.github/workflows/`：检查、测试、发布流水线。
+- `website/`：静态官网原型；`.github/workflows/`：静态检查和测试流水线。
 - `SPEC.md`：架构、发布和数据边界设计。
 
 ## 快速开始
 
 ```bash
+python -m pip install -r requirements.txt
 python tools/validate.py
-python tools/generate_catalog.py --output website/catalog.json
-python tools/package.py --solution solutions/ai/demo-web --output dist
+python tools/validate.py --solution solutions/ai/demo-web --fmt
 python -m unittest discover -s tests -v
 ```
 
@@ -34,6 +34,6 @@ python tools/rfs_url.py build --site international --region ap-southeast-3 --loc
 
 ## 发布安全边界
 
-GitHub Actions 默认只做静态检查、单元测试和打包。`tools/publish_obs.py` 默认 dry-run，只有显式 `--execute` 并提供 OBS 配置才会上传。流水线不调用 RFS 创建堆栈，Grape 只能提交候选变更，不能绕过评审直接发布。
+GitHub Actions 运行静态检查、差异分析和单元测试。云测和发布在受控的 n8n 环境中完成。生产交付使用 manifest 声明的原始站点文件，保留相对路径。历史 ZIP、官网和 Grape 工具不参与本流程。
 
 > License note: no reuse license has been selected yet; do not assume the public repository grants reuse rights.

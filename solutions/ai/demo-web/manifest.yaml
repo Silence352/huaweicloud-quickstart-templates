@@ -4,37 +4,17 @@ metadata:
   id: demo-web
   name: Huawei Cloud Demo Web
   version: 1.0.0
-  description: A minimal ECS and VPC example for validating the repository contract.
-  maintainers:
-    - quickstart-maintainers
-  tags:
-    - ecs
-    - vpc
-    - userdata
+  description: Single ECS and VPC example for testing the repository contract.
+  maintainers: [quickstart-maintainers]
+  tags: [ecs, vpc, userdata]
 spec:
   category: ai
   engine: rfs
   lifecycle: draft
-  websiteSlug: demo-web
   defaultSite: international
   variants:
-    - id: minimal
-      name: Minimal single ECS
-      entrypoint: deploy/minimal/main.tf
-      userdata:
-        - userdata/bootstrap.sh
-      assets:
-        - deploy/minimal/main.tf
-        - deploy/minimal/variables.tf
-        - deploy/minimal/outputs.tf
-        - userdata/bootstrap.sh
-        - README.md
-        - docs/architecture.md
-        - docs/parameters.md
-        - docs/testing.md
-      rfsUrl:
-        status: candidate
-        protocol: rfs-console-candidate
-  grape:
-    enabled: true
-    contractVersion: v1alpha1
+    - id: intl
+      name: 国际站
+      entrypoint: intl/demo-web_intl.tf
+      userdata: [intl/userdata/bootstrap.sh]
+      assets: [intl/demo-web_intl.tf, intl/userdata/bootstrap.sh]

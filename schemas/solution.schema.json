@@ -3,12 +3,165 @@
   "$id": "https://example.invalid/huaweicloud-quickstart-templates/solution.schema.json",
   "title": "Huawei Cloud Quickstart Solution Manifest",
   "type": "object",
-  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
   "properties": {
-    "apiVersion": {"const": "quickstart.huaweicloud.com/v1alpha1"},
-    "kind": {"const": "Solution"},
-    "metadata": {"type": "object", "required": ["id", "name", "version"], "properties": {"id": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"}, "name": {"type": "string"}, "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"}, "description": {"type": "string"}, "maintainers": {"type": "array", "items": {"type": "string"}}, "tags": {"type": "array", "items": {"type": "string"}}}, "additionalProperties": false},
-    "spec": {"type": "object", "required": ["category", "engine", "lifecycle", "variants"], "properties": {"category": {"type": "string", "enum": ["ai", "application", "database", "devops", "network", "other"]}, "engine": {"const": "rfs"}, "lifecycle": {"type": "string", "enum": ["draft", "preview", "published", "deprecated"]}, "websiteSlug": {"type": "string"}, "license": {"type": "string"}, "defaultSite": {"type": "string", "enum": ["international", "china"]}, "variants": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["id", "name", "entrypoint", "userdata", "assets"], "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "entrypoint": {"type": "string"}, "userdata": {"type": "array", "items": {"type": "string"}}, "assets": {"type": "array", "items": {"type": "string"}}, "rfsUrl": {"type": "object"}}, "additionalProperties": false}}, "grape": {"type": "object", "properties": {"enabled": {"type": "boolean"}, "contractVersion": {"type": "string"}}, "additionalProperties": false}}, "additionalProperties": false}
+    "apiVersion": {
+      "const": "quickstart.huaweicloud.com/v1alpha1"
+    },
+    "kind": {
+      "const": "Solution"
+    },
+    "metadata": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"
+        },
+        "description": {
+          "type": "string"
+        },
+        "maintainers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "spec": {
+      "type": "object",
+      "required": [
+        "category",
+        "engine",
+        "lifecycle",
+        "variants"
+      ],
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": [
+            "ai",
+            "application",
+            "database",
+            "devops",
+            "network",
+            "other"
+          ]
+        },
+        "engine": {
+          "const": "rfs"
+        },
+        "lifecycle": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "preview",
+            "published",
+            "deprecated"
+          ]
+        },
+        "websiteSlug": {
+          "type": "string"
+        },
+        "license": {
+          "type": "string"
+        },
+        "defaultSite": {
+          "type": "string",
+          "enum": [
+            "international",
+            "china"
+          ]
+        },
+        "variants": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "entrypoint",
+              "userdata",
+              "assets"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "entrypoint": {
+                "type": "string"
+              },
+              "userdata": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "assets": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "rfsUrl": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "grape": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "contractVersion": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "modules": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
   },
   "additionalProperties": false
 }
