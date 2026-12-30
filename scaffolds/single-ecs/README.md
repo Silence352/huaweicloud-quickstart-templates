@@ -1,3 +1,3 @@
-# Single ECS scaffold
+# 单 ECS 样例
 
-Copy this directory into `solutions/<category>/<id>`, then replace placeholders and add a complete manifest.
+以 [demo-web](../../solutions/ai/demo-web/README.md) 的文件布局为起点，先确定新方案的分类、英文标识、名称、站点和区域。为新方案创建独立目录并编写清单、文档和站点文件。不要沿用示例的版本、标识或用户参数。

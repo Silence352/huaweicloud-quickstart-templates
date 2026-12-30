@@ -2,8 +2,8 @@ apiVersion: quickstart.huaweicloud.com/v1alpha1
 kind: Solution
 metadata:
   id: demo-web
-  name: Huawei Cloud Demo Web
-  version: 1.0.0
+  name: demo-web
+  version: 1.0.1
   description: Single ECS and VPC example for testing the repository contract.
   maintainers: [quickstart-maintainers]
   tags: [ecs, vpc, userdata]

@@ -7,7 +7,7 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from affected import impact
+from affected import affected_sites, check_version, impact
 from validate import ROOT, inventory
 
 
@@ -25,7 +25,7 @@ class SiteCITest(unittest.TestCase):
     def test_public_files_only(self):
         result = inventory(self.folder)
         self.assertEqual(set(result["files"]), {"intl/demo-web_intl.tf", "intl/userdata/bootstrap.sh"})
-        self.assertEqual(result["version"], "1.0.0")
+        self.assertEqual(result["version"], "1.0.1")
 
     def test_parent_path_and_internal_files_rejected(self):
         for path in ["README.md", "intl/userdata/../../README.md", "/etc/hosts"]:
@@ -72,3 +72,40 @@ class SiteCITest(unittest.TestCase):
         self.data["spec"]["modules"] = ["network"]
         self.manifest.write_text(yaml.safe_dump(self.data))
         self.assertEqual(impact(self.root, ["modules/network/main.tf"]), {self.name: "shared"})
+
+    def test_scope_across_solutions_and_sites(self):
+        other = "solutions/application/another"
+        target = self.root / other
+        shutil.copytree(self.folder, target)
+        (target / "manifest.yaml").write_text(self.manifest.read_text().replace("id: demo-web", "id: another")
+                                               .replace("category: ai", "category: application"))
+        changes = [self.name + "/intl/userdata/bootstrap.sh", other + "/docs/parameters.md"]
+        self.assertEqual(impact(self.root, changes), {self.name: "deploy", other: "docs"})
+        self.assertEqual(impact(self.root, changes + ["tools/validate.py"])[other], "static")
+        manifest = {"files": {"intl/one.tf": "", "china/two.tf": ""}, "spec": self.data["spec"]}
+        self.assertEqual(affected_sites(self.name, "deploy", changes + [self.name + "/manifest.yaml"],
+                                        manifest, previous=self.data), ["intl"])
+        self.assertEqual(affected_sites(other, "docs", changes, manifest), [])
+        self.assertEqual(affected_sites(self.name, "shared", changes, manifest), ["china", "intl"])
+
+    def test_single_version_increment_from_base(self):
+        path = [self.name + "/intl/userdata/bootstrap.sh"]
+        base = {"metadata": {"version": "1.2.3"}}
+        for valid in ("1.2.4", "1.3.0", "2.0.0"):
+            check_version(base, valid, path, self.name)
+        for invalid in ("1.2.3", "1.2.5", "1.0.0", "3.0.0"):
+            with self.assertRaises(ValueError):
+                check_version(base, invalid, path, self.name)
+        with self.assertRaises(ValueError):
+            check_version(None, "0.1.0", path, self.name)
+        check_version(base, "1.2.3", [self.name + "/README.md"], self.name)
+
+    def test_unlisted_file_and_broken_doc_link_fail(self):
+        extra = self.folder / "intl/userdata/leftover.txt"
+        extra.write_text("private")
+        with self.assertRaises(ValueError):
+            inventory(self.folder)
+        extra.unlink()
+        (self.folder / "README.md").write_text("[broken](docs/missing.md)")
+        with self.assertRaises(ValueError):
+            inventory(self.folder)

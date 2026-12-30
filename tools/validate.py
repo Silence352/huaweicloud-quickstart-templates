@@ -3,9 +3,12 @@
 import argparse
 import hashlib
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import jsonschema
@@ -54,7 +57,11 @@ def inventory(folder, *, fmt=False, site=None):
     check(spec["category"] == folder.parent.name, "category mismatch")
     check(VERSION.fullmatch(meta["version"]), "use a stable semantic version")
     for doc in ("README.md", "CHANGELOG.md", "architecture.md"):
-        check(regular(folder, doc).stat().st_size, f"empty document {doc}")
+        text = regular(folder, doc).read_text()
+        check(text.strip(), f"empty document {doc}")
+        for ref in re.findall(r"\]\(([^)\s]+)\)", text):
+            if not ref.startswith(("#", "http://", "https://", "mailto:")):
+                regular(folder, ref.split("#", 1)[0].removeprefix("./"))
     assets, sites = {}, set()
     for v in spec["variants"]:
         code = v["id"]
@@ -69,6 +76,8 @@ def inventory(folder, *, fmt=False, site=None):
         check(templates == [folder / entry], f"expected one template in {code}")
         check(not list((folder / code).rglob("*.tf.json")), "use HCL only")
         check(entry in v["assets"] and len(set(v["assets"])) == len(v["assets"]), "bad asset list")
+        actual = {p.relative_to(folder).as_posix() for p in (folder / code).rglob("*") if p.is_file()}
+        check(set(v["assets"]) == actual, "site tree must match the public asset list exactly")
         check(set(v["userdata"]).issubset(v["assets"]), "unlisted userdata")
         check(all(f.startswith(code + "/userdata/") for f in v["userdata"]), "bad userdata path")
         for name in v["assets"]:
@@ -91,6 +100,24 @@ def inventory(folder, *, fmt=False, site=None):
     check(sites == {s for s in ("intl", "china") if (folder / s).exists()}, "unlisted site")
     return {"project": meta["id"], "category": spec["category"], "version": meta["version"],
             "files": dict(sorted(assets.items()))}
+
+
+def terraform_check(folder, manifest, mirror, sites):
+    """Use the pre-fetched, locked Provider. Validate an isolated copy without a backend."""
+    mirror = Path(mirror).resolve(strict=True)
+    for relative in manifest["files"]:
+        if not relative.endswith(".tf") or relative.split("/")[0] not in sites:
+            continue
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            shutil.copyfile(folder / relative, target / "main.tf")
+            shutil.copyfile(ROOT / ".ci/providers/.terraform.lock.hcl", target / ".terraform.lock.hcl")
+            env = {"PATH": os.environ["PATH"], "HOME": tmp, "TF_IN_AUTOMATION": "1",
+                   "CHECKPOINT_DISABLE": "1"}
+            for args in (["init", "-lockfile=readonly", "-plugin-dir=" + str(mirror),
+                          "-get=false", "-backend=false", "-input=false"], ["validate"]):
+                subprocess.run(["terraform", *args, "-no-color"], env=env, cwd=target, check=True,
+                               timeout=90, stdout=sys.stderr)
 
 
 def validate_manifest(path):
