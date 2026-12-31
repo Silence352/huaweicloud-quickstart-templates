@@ -25,7 +25,14 @@ class SiteCITest(unittest.TestCase):
     def test_public_files_only(self):
         result = inventory(self.folder)
         self.assertEqual(set(result["files"]), {"intl/demo-web_intl.tf", "intl/userdata/bootstrap.sh"})
-        self.assertEqual(result["version"], "1.0.1")
+        self.assertEqual(result["version"], self.data["metadata"]["version"])
+
+    def test_inventory_uses_the_candidate_version(self):
+        for version in ("1.0.1", "1.1.0", "2.0.0"):
+            with self.subTest(version=version):
+                self.data["metadata"]["version"] = version
+                self.manifest.write_text(yaml.safe_dump(self.data))
+                self.assertEqual(inventory(self.folder)["version"], version)
 
     def test_parent_path_and_internal_files_rejected(self):
         for path in ["README.md", "intl/userdata/../../README.md", "/etc/hosts"]:
