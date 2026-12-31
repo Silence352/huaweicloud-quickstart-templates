@@ -1,34 +1,31 @@
-# Huawei Cloud Quickstart Templates SPEC
+# Quickstart 方案交付约定
 
-## 1. 目标与非目标
-
-目标：Monorepo 管理多个方案；Manifest 统一元数据；Schema、静态检查、单元测试、可重复打包；生成官网 `catalog.json`；预留 OBS、RFS URL 候选构建和 Grape 接口。
-
-非目标：不创建/修改/销毁真实云资源；不把未经验证的 RFS 控制台 URL 拼接方式当作官方稳定 API；不在默认 Actions 中部署付费资源；不把静态官网当生产 CMS。
-
-## 2. 方案结构
+## 文件布局
 
 ```text
-solutions/<category>/<id>/
-├── manifest.yaml
-├── README.md / CHANGELOG.md
-├── deploy/<variant>/*.tf
-├── userdata/*.sh
-└── docs/{architecture,parameters,testing}.md
+solutions/ai/demo-web/
+  manifest.yaml
+  README.md
+  CHANGELOG.md
+  architecture.md
+  docs/
+  intl/
+    demo-web_intl.tf
+    userdata/bootstrap.sh
 ```
 
-## 3. RFS URL 候选规则
+一级场景和方案目录名分别对应 `spec.category` 与 `metadata.id`。站点按需创建。国际站使用 `intl/<简称>_intl.tf`，中国站使用 `china/<简称>.tf`。站点内通过参数适配不同区域。每个站点在 `spec.variants` 中登记一次，其 `assets` 必须精确列出该站点的全部公开文件。测试配置、日志、凭据和状态文件不得放入站点。
 
-中国站：`https://console.huaweicloud.com/rf/`；国际站：`https://console-intl.huaweicloud.com/rf/`。国际站默认 `ap-southeast-3` / `zh-cn`。站点切换不能自动填充模板和堆栈字段；参数和 hash 内参数均标准 URL 编码；参数不完整也保留空参数名并返回缺失字段；未知主机或无效格式不视为可解析。构建不保存页面字段、不调用部署接口。
+## 变更与版本
 
-## 4. OBS 发布
+PR 以目标分支和候选提交的合并基点为准，push 比较前后提交。移动文件时同时检查新旧路径。变更共享模块时检查在 `spec.modules` 里声明该模块的方案。工具、Schema 或无法归属的改动触发全库静态检查。文档变化需要检查引用，部署内容不变时无需重新部署或更新 latest。
 
-建议路径：`<prefix>/solutions/<id>/<version>/deploy/<variant>.zip`、`manifest.yaml`、`catalog/<version>/catalog.json`。先上传和验证全部版本资产，最后更新 catalog。工具默认 dry-run，真实上传必须受控显式启用。
+版本取自 `metadata.version`，独立于软件版本。首次发布为 1.0.0。按修复、兼容增强和不兼容变化分别递增补丁号、次版本号或主版本号。同一 PR 的返修始终相对同一基准定版。
 
-## 5. 流水线
+## 验证和发布
 
-`validate.yml` 做 schema/manifest、脚本、目录和单元测试；`integration-test.yml` 只做本地契约测试；`release.yml` 通过手动确认后打包和调用 OBS 命令模板。真实云验证需要另行审批、预算、超时、健康检查和清理策略。
+正式 HCL 使用 [RFS 支持的 Provider 地址](https://support.huaweicloud.com/intl/zh-cn/tr-aos/rf_05_0008.html) `huawei.com/provider/huaweicloud`。`.ci/providers` 仅负责获取已锁定的 Terraform Registry 软件包。离线检查为这个包创建对应的本地镜像路径，并在临时锁文件中同步地址，保留版本和哈希。校验使用原始 HCL。RFS 实际使用的 Provider 版本由云端在模板约束内选择。
 
-## 6. Grape
+GitHub Actions 执行仓库检查，不接触云凭据。受控云测在独立环境执行。使用按需资源，单次测试最多 60 分钟，结束后立即清理。验证资源、初始化和期望页面后，记录提交、区域、文件清单、内容摘要与清理结果，等待人工审核。
 
-`grape/contracts` 描述候选生成请求和验证报告。Grape 可以生成分支、PR 和证据，但不能持有隐式发布权限或绕过 GitHub 评审。
+测试和发布共用一个桶，使用 `solutions/<id>/v<version>/<站点>/<文件>`。仅清单内的文件公开可读，写权限仅授予指定身份。保留历史版本。合入 main 后，n8n 根据签名 Webhook 核对实际合并内容和测试证据，使用桶内复制维护 `solutions/<id>/latest/`。不得从未验证目录发布，也不得覆盖历史版本。多文件复制期间可能短暂混用新旧内容，因此脚本引用需固定到正式版本路径。

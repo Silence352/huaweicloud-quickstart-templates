@@ -1,13 +1,29 @@
 name: validate
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-python@v5
-        with: {python-version: '3.11'}
-      - run: python tools/generate_catalog.py --output website/catalog.json
+        with:
+          python-version: '3.12'
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.11.4
+          terraform_wrapper: false
+      - run: python -m pip install -r requirements.txt
+      - name: Download only the pinned Huawei Cloud provider
+        run: terraform -chdir=.ci/providers providers mirror "$RUNNER_TEMP/qs-providers"
+      - name: Check changed solutions and their release inventory
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python tools/affected.py --base "$BASE_SHA" --event "$GITHUB_EVENT_NAME" --provider-mirror "$RUNNER_TEMP/qs-providers"
       - run: python tools/validate.py
       - run: python -m unittest discover -s tests -v
-      - run: python tools/package.py --solution solutions/ai/demo-web --output dist

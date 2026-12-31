@@ -1,39 +1,29 @@
 # Huawei Cloud Quickstart Templates
 
-华为云 Quickstart Templates Monorepo 工程骨架：GitHub 管理方案源码，RFS 作为部署引擎，OBS 作为版本化资产分发层，静态官网作为发现入口，并为 Grape 预留接口。
+每个华为云方案在 `solutions/<一级场景>/<方案英文名>/` 维护自己的 README、架构、版本和交付清单。默认使用国际站新加坡。首个示例为 [demo-web](solutions/ai/demo-web/README.md)，其真实云测仍待执行。
 
-> 默认华为云国际站。仓库只提供源码、校验、打包和发布工具，不自动创建付费云资源，也不假设未经验证的 RFS 控制台跳转协议已经可用。
-
-## 目录
-
-- `solutions/`：独立方案，每个方案包含 `manifest.yaml`、RFS HCL、UserData 和文档。
-- `modules/`：公共模块；`schemas/`：Manifest JSON Schema；`tools/`：工具链。
-- `website/`：静态官网原型；`.github/workflows/`：检查、测试、发布流水线。
-- `SPEC.md`：架构、发布和数据边界设计。
-
-## 快速开始
+## 本地检查
 
 ```bash
-python tools/validate.py
-python tools/generate_catalog.py --output website/catalog.json
-python tools/package.py --solution solutions/ai/demo-web --output dist
-python -m unittest discover -s tests -v
+python3 -m pip install -r requirements.txt
+python3 tools/validate.py
+python3 tools/validate.py --solution solutions/ai/demo-web --fmt
+python3 tools/affected.py --base "$(git rev-parse main)"
+python3 -m unittest discover -s tests -v
 ```
 
-打开 `website/index.html`，或执行 `python -m http.server 8080 -d website`。
-
-## RFS 链接边界
-
-RFS URL 工具遵循外部工具箱原则：站点只决定地址前缀、默认区域和语言；模板地址、堆栈名称和描述不自动填充；所有参数标准编码；参数不完整时仍预览并报告缺失字段；构建和复制不保存页面字段、不调用部署接口。
+格式检查使用 Terraform 1.11.4。需要验证 Provider 时先创建受控镜像，再执行离线检查。下面的命令只下载已锁定的 Provider，没有部署步骤。
 
 ```bash
-python tools/rfs_url.py build --site international --region ap-southeast-3 --locale zh-cn --template-url https://example.invalid/a.zip --stack-name demo-web --stack-description 'Demo deployment'
+mirror="$(mktemp -d)"
+terraform -chdir=.ci/providers providers mirror "$mirror"
+python3 tools/affected.py --base "$(git rev-parse main)" --provider-mirror "$mirror"
 ```
 
-生成的 URL 是 `candidate`，真实使用前必须在当前账号、区域和 RFS 版本中验证。
+## 交付
 
-## 发布安全边界
+每个站点只有一个正式 HCL 模板，脚本放在同站点的 `userdata/` 内。执行 `python3 tools/package.py --solution solutions/ai/demo-web` 可查看允许公开的原始文件和校验值。
 
-GitHub Actions 默认只做静态检查、单元测试和打包。`tools/publish_obs.py` 默认 dry-run，只有显式 `--execute` 并提供 OBS 配置才会上传。流水线不调用 RFS 创建堆栈，Grape 只能提交候选变更，不能绕过评审直接发布。
+GitHub Actions 检查变更范围、清单、HCL、脚本和测试。真实云测、清理、人工审核后合并和 OBS 发布由外部 n8n 流程管理。站点和版本规则见 [SPEC.md](SPEC.md)。历史官网原型和 Grape 工具不参与这条流水线。
 
-> License note: no reuse license has been selected yet; do not assume the public repository grants reuse rights.
+本仓库尚未指定复用许可证。

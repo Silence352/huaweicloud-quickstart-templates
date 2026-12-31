@@ -4,3 +4,6 @@ dist/
 .venv/
 .env
 .DS_Store
+.terraform/
+*.tfstate*
+*.tfvars
