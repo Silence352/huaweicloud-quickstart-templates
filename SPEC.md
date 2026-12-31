@@ -24,6 +24,8 @@ PR 以目标分支和候选提交的合并基点为准，push 比较前后提交
 
 ## 验证和发布
 
+正式 HCL 使用 [RFS 支持的 Provider 地址](https://support.huaweicloud.com/intl/zh-cn/tr-aos/rf_05_0008.html) `huawei.com/provider/huaweicloud`。`.ci/providers` 仅负责获取已锁定的 Terraform Registry 软件包。离线检查为这个包创建对应的本地镜像路径，并在临时锁文件中同步地址，保留版本和哈希。校验使用原始 HCL。RFS 实际使用的 Provider 版本由云端在模板约束内选择。
+
 GitHub Actions 执行仓库检查，不接触云凭据。受控云测在独立环境执行。使用按需资源，单次测试最多 60 分钟，结束后立即清理。验证资源、初始化和期望页面后，记录提交、区域、文件清单、内容摘要与清理结果，等待人工审核。
 
 测试和发布共用一个桶，使用 `solutions/<id>/v<version>/<站点>/<文件>`。仅清单内的文件公开可读，写权限仅授予指定身份。保留历史版本。合入 main 后，n8n 根据签名 Webhook 核对实际合并内容和测试证据，使用桶内复制维护 `solutions/<id>/latest/`。不得从未验证目录发布，也不得覆盖历史版本。多文件复制期间可能短暂混用新旧内容，因此脚本引用需固定到正式版本路径。

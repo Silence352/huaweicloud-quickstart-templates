@@ -8,7 +8,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from affected import affected_sites, check_version, impact
-from validate import ROOT, inventory
+from validate import ROOT, inventory, rfs_provider_mirror
 
 
 class SiteCITest(unittest.TestCase):
@@ -26,6 +26,31 @@ class SiteCITest(unittest.TestCase):
         result = inventory(self.folder)
         self.assertEqual(set(result["files"]), {"intl/demo-web_intl.tf", "intl/userdata/bootstrap.sh"})
         self.assertEqual(result["version"], self.data["metadata"]["version"])
+
+    def test_rfs_provider_uses_pinned_package_and_checksums(self):
+        source = "registry.terraform.io/huaweicloud/huaweicloud"
+        address = "huawei.com/provider/huaweicloud"
+        template = self.folder / "intl/demo-web_intl.tf"
+        self.assertIn(f'source = "{address}"', template.read_text())
+        package = self.root / source / "terraform-provider-huaweicloud_1.103.0_linux_amd64.zip"
+        package.parent.mkdir(parents=True)
+        package.write_bytes(b"fixture")
+        lock = ROOT / ".ci/providers/.terraform.lock.hcl"
+        target = self.root / "check"
+        local = rfs_provider_mirror(self.root, target, lock)
+        self.assertEqual((local / address / package.name).resolve(), package)
+        self.assertEqual((target / ".terraform.lock.hcl").read_text(), lock.read_text().replace(source, address))
+        self.assertIn(source, lock.read_text())
+
+    def test_rfs_provider_refuses_missing_or_linked_packages(self):
+        lock = ROOT / ".ci/providers/.terraform.lock.hcl"
+        with self.assertRaises(ValueError):
+            rfs_provider_mirror(self.root, self.root / "check", lock)
+        package = self.root / "registry.terraform.io/huaweicloud/huaweicloud/terraform-provider-huaweicloud_x.zip"
+        package.parent.mkdir(parents=True)
+        package.symlink_to(self.manifest)
+        with self.assertRaises(ValueError):
+            rfs_provider_mirror(self.root, self.root / "check", lock)
 
     def test_inventory_uses_the_candidate_version(self):
         for version in ("1.0.1", "1.1.0", "2.0.0"):

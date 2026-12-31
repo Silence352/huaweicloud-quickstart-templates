@@ -102,6 +102,24 @@ def inventory(folder, *, fmt=False, site=None):
             "files": dict(sorted(assets.items()))}
 
 
+def rfs_provider_mirror(mirror, target, lock_file):
+    """Expose the pinned package at RFS's provider address, leaving the HCL intact."""
+    upstream = "registry.terraform.io/huaweicloud/huaweicloud"
+    address = "huawei.com/provider/huaweicloud"
+    lock = lock_file.read_text()
+    if lock.count(f'provider "{upstream}"') != 1:
+        raise ValueError("unexpected Huawei Cloud provider lock")
+    packages = list((mirror / upstream).glob("terraform-provider-huaweicloud_*.zip"))
+    if not packages or any(not p.is_file() or p.resolve() != p for p in packages):
+        raise ValueError("missing or linked Huawei Cloud provider package")
+    local = target / "mirror"
+    (local / address).mkdir(parents=True)
+    for package in packages:
+        (local / address / package.name).symlink_to(package)
+    (target / ".terraform.lock.hcl").write_text(lock.replace(upstream, address))
+    return local
+
+
 def terraform_check(folder, manifest, mirror, sites):
     """Use the pre-fetched, locked Provider. Validate an isolated copy without a backend."""
     mirror = Path(mirror).resolve(strict=True)
@@ -111,10 +129,10 @@ def terraform_check(folder, manifest, mirror, sites):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             shutil.copyfile(folder / relative, target / "main.tf")
-            shutil.copyfile(ROOT / ".ci/providers/.terraform.lock.hcl", target / ".terraform.lock.hcl")
+            local = rfs_provider_mirror(mirror, target, ROOT / ".ci/providers/.terraform.lock.hcl")
             env = {"PATH": os.environ["PATH"], "HOME": tmp, "TF_IN_AUTOMATION": "1",
                    "CHECKPOINT_DISABLE": "1"}
-            for args in (["init", "-lockfile=readonly", "-plugin-dir=" + str(mirror),
+            for args in (["init", "-lockfile=readonly", "-plugin-dir=" + str(local),
                           "-get=false", "-backend=false", "-input=false"], ["validate"]):
                 subprocess.run(["terraform", *args, "-no-color"], env=env, cwd=target, check=True,
                                timeout=90, stdout=sys.stderr)
